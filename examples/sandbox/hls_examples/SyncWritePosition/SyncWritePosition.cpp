@@ -2,9 +2,9 @@
  * @file SyncWritePosition.cpp
  * @brief Position control of all servos in one packet
  *
- * HLS version of sandbox/sts_examples/SyncWritePosition. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/SyncWritePosition. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * Speed unit: 50 steps/s (0 stops). Current limit unit: 6.5 mA (0 gives no motion).
- * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop. Calibration changes the stored zero.
+ * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop.
  *
  * Usage: ./SyncWritePosition /dev/ttyUSB0
  */
@@ -14,12 +14,12 @@
 
 HLSCL hlscl;
 
-u8 ID[3] = {7, 8, 9};
-s16 P0[3] = {2048, 2048, 2048};
-s16 P1[3] = {4095, 4095, 4095};
-u16 V[3] = {48, 48, 48};
-u16 T[3] = {300, 300, 300};
-u8 A[3] = {50, 50, 50};
+u8 ID[1] = {1};
+s16 P0[1] = {2048};
+s16 P1[1] = {4095};
+u16 V[1] = {48};
+u16 T[1] = {300};
+u8 A[1] = {50};
 
 void signalHandler(int signum) {
     if (signum == SIGINT) {
@@ -49,17 +49,15 @@ int main(int argc, char **argv)
 
     for(size_t i=0; i<sizeof(ID)/sizeof(ID[0]); i++){
         hlscl.InitMotor(ID[i], 0, 1);
-        usleep(100000);
-        hlscl.CalibrationOfs(ID[i]);
     }
     
     while(1){
         hlscl.SyncWritePosEx(ID, sizeof(ID)/sizeof(ID[0]), P1, V, A, T);
-        std::cout<<"pos = 4095, 1024, 0"<<std::endl;
+        std::cout<<"pos = 4095"<<std::endl;
         sleep(2);
   
         hlscl.SyncWritePosEx(ID, sizeof(ID)/sizeof(ID[0]), P0, V, A, T);
-        std::cout<<"pos = 2048, 2048, 2048"<<std::endl;
+        std::cout<<"pos = 2048"<<std::endl;
         sleep(2);
     }
     hlscl.end();

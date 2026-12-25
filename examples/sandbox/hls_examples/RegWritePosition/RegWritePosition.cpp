@@ -2,9 +2,9 @@
  * @file RegWritePosition.cpp
  * @brief Buffered position writes, started together by RegWriteAction()
  *
- * HLS version of sandbox/sts_examples/RegWritePosition. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/RegWritePosition. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * Speed unit: 50 steps/s (0 stops). Current limit unit: 6.5 mA (0 gives no motion).
- * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop. Calibration changes the stored zero.
+ * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop.
  *
  * Usage: ./RegWritePosition /dev/ttyUSB0
  */
@@ -14,7 +14,7 @@
 
 HLSCL hlscl;
 
-u8 ID[3] = {7, 8, 9};
+u8 ID[1] = {1};
 s16 P0 = 2048;
 s16 P1 = 4095;
 u16 V = 48;
@@ -49,8 +49,6 @@ int main(int argc, char **argv)
 
     for(size_t i=0; i<sizeof(ID)/sizeof(ID[0]); i++){
         hlscl.InitMotor(ID[i], 0, 1);
-        usleep(100000);
-        hlscl.CalibrationOfs(ID[i]);
     }
     
     while(1){

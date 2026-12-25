@@ -2,7 +2,7 @@
  * @file SyncWriteSpeed.cpp
  * @brief Velocity sweep of all servos in one packet, with a measured range summary
  *
- * HLS version of sandbox/sts_examples/SyncWriteSpeed. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/SyncWriteSpeed. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * Speed unit: 50 steps/s (0 stops). Current limit unit: 6.5 mA (0 gives no motion).
  * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop.
  *
@@ -19,25 +19,27 @@
 
 HLSCL hlscl;
 
-u16 Torque_array[3] = {300, 300, 300};
+const int N = 1;  // number of servos
+
+u16 Torque_array[N] = {300};
 
 void safeShutdown() {
-    u8 ids[3] = {7, 8, 9};
-    s16 Speed_array[3] = {0, 0, 0};
-    u8 Acc_array[3] = {254, 254, 254};
-    hlscl.SyncWriteSpe(ids, 3, Speed_array, Acc_array, Torque_array);
+    u8 ids[N] = {1};
+    s16 Speed_array[N] = {0};
+    u8 Acc_array[N] = {254};
+    hlscl.SyncWriteSpe(ids, N, Speed_array, Acc_array, Torque_array);
     usleep(500000);
-    for(int i=0; i<3; i++) {
+    for(int i=0; i<N; i++) {
         hlscl.EnableTorque(ids[i], 0);
     }
     hlscl.end();
     std::cout << "Motors stopped and torque disabled." << std::endl;
 }
 
-u8 ID[3] = {7, 8, 9};
-int speed_offsets[3] = {0, 0, 0};
-int min_speeds[3] = {0, 0, 0};
-int max_speeds[3] = {0, 0, 0};
+u8 ID[N] = {1};
+int speed_offsets[N] = {0};
+int min_speeds[N] = {0};
+int max_speeds[N] = {0};
 
 void signalHandler(int signum) {
     if (signum == SIGINT) {
@@ -65,8 +67,8 @@ const int POSITIVE_BUFFER_END = 52;
 
 void smoothRampToValue(u8* ids, int num_motors, int target, int step = 4, int delay_us = 100000) {
     int current = 0;
-    s16 Speed_array[3] = {0, 0, 0};
-    u8 Acc_array[3] = {254, 254, 254};
+    s16 Speed_array[N] = {0};
+    u8 Acc_array[N] = {254};
     if (target < 0) {
         for(; current >= target; current -= step) {
             for(int i=0; i<num_motors; i++) Speed_array[i] = current;
@@ -95,36 +97,35 @@ void testAllMotors(int test_speed=20) {
     const int step = 2;
     const int sweep_delay_us = 62500;
 
-    std::vector<int> measured_speeds[3];
+    std::vector<int> measured_speeds[N];
 
     std::cout << "== Ramping down 0 to " << min_cmd << " ==" << std::endl;
-    smoothRampToValue(ID, 3, -48, 4, 250000);
+    smoothRampToValue(ID, N, -48, 4, 250000);
         
     std::cout << "== Start sweep: " << min_cmd << " to " << max_cmd << " ==\n" << std::endl;
     for(int cmd = min_cmd; cmd <= max_cmd; cmd += step) {
-        s16 Speed_array[3] = {cmd, cmd, cmd};
-        u8 Acc_array[3] = {254, 254, 254};
-        hlscl.SyncWriteSpe(ID, 3, Speed_array, Acc_array, Torque_array);
+        s16 Speed_array[N] = {cmd};
+        u8 Acc_array[N] = {254};
+        hlscl.SyncWriteSpe(ID, N, Speed_array, Acc_array, Torque_array);
         usleep(500000);
-        int speeds[3];
-        for(int i=0; i<3; i++) {
+        int speeds[N];
+        for(int i=0; i<N; i++) {
             hlscl.FeedBack(ID[i]);
             speeds[i] = hlscl.ReadSpeed(ID[i]);
             measured_speeds[i].push_back(speeds[i]);
         }
-        std::cout << "\rCMD: " << std::setw(5) << cmd
-                  << " | M7: " << std::setw(5) << speeds[0]
-                  << " | M8: " << std::setw(5) << speeds[1]
-                  << " | M9: " << std::setw(5) << speeds[2] << std::flush;
+        std::cout << "\rCMD: " << std::setw(5) << cmd;
+        for(int i=0; i<N; i++) std::cout << " | M" << (int)ID[i] << ": " << std::setw(5) << speeds[i];
+        std::cout << std::flush;
     }
     std::cout << std::endl << "\n== Sweep complete ==" << std::endl;
 
     std::cout << "== Ramping down " << max_cmd << " to 0 ==\n" << std::endl;
-    smoothRampToValue(ID, 3, 0, 4, 250000);
+    smoothRampToValue(ID, N, 0, 4, 250000);
 
     std::cout << "\n=== SUMMARY ===" << std::endl;
     std::cout << "Input command range: " << min_cmd << " to " << max_cmd << std::endl;
-    for(int i=0; i<3; i++) {
+    for(int i=0; i<N; i++) {
         if (measured_speeds[i].empty()) {
             std::cout << "Motor ID " << (int)ID[i] << ": No measured speeds." << std::endl;
             continue;
@@ -140,9 +141,9 @@ void testAllMotors(int test_speed=20) {
         std::cout << "  Measured speed range: " << min_measured << " to " << max_measured_val << std::endl;
         std::cout << "  Midpoint offset: " << midpoint_offset << std::endl;
     }
-    s16 Speed_array2[3] = {0, 0, 0};
-    u8 Acc_array2[3] = {254, 254, 254};
-    hlscl.SyncWriteSpe(ID, 3, Speed_array2, Acc_array2, Torque_array);
+    s16 Speed_array2[N] = {0};
+    u8 Acc_array2[N] = {254};
+    hlscl.SyncWriteSpe(ID, N, Speed_array2, Acc_array2, Torque_array);
     sleep(1);
 }
 

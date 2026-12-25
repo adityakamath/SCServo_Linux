@@ -2,7 +2,7 @@
  * @file SyncWritePWM.cpp
  * @brief Open-loop PWM of all servos in one packet
  *
- * HLS version of sandbox/sts_examples/SyncWritePWM. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/SyncWritePWM. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * PWM range: -1000 to 1000. In PWM mode any write to register 44 turns the torque on.
  * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop.
  *
@@ -14,11 +14,11 @@
 
 HLSCL hlscl;
 
-u8 ID[3] = {7, 8, 9};
-s16 Zero[3] = {0, 0, 0};
+u8 ID[1] = {1};
+s16 Zero[1] = {0};
 
-s16 Pwm1[3] = {500, 500, 500};
-s16 Pwm2[3] = {-500, -500, -500};
+s16 Pwm1[1] = {500};
+s16 Pwm2[1] = {-500};
 
 void signalHandler(int signum) {
     if (signum == SIGINT) {

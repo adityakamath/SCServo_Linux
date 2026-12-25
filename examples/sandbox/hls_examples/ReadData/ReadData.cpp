@@ -2,7 +2,7 @@
  * @file ReadData.cpp
  * @brief Feedback of all servos in SI units, once a second
  *
- * HLS version of sandbox/sts_examples/ReadData. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/ReadData. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * Speed unit: 50 steps/s. Current unit: 6.5 mA.
  * This program only reads.
  *
@@ -15,7 +15,7 @@
 
 HLSCL hlscl;
 
-u8 ID[3] = {7, 8, 9};
+u8 ID[1] = {1};
 
 void signalHandler(int signum) {
     if (signum == SIGINT) {

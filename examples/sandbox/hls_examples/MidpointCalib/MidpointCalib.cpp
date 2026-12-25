@@ -2,7 +2,7 @@
  * @file MidpointCalib.cpp
  * @brief Set the present position of each servo as the midpoint (2048)
  *
- * HLS version of sandbox/sts_examples/MidpointCalib. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/MidpointCalib. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * Uses HLS instruction 0x0B. The result is stored in EEPROM.
  * WARNING: this changes the stored zero of each servo.
  *
@@ -13,7 +13,7 @@
 
 HLSCL hlscl;
 
-u8 ID[3] = {7, 8, 9};
+u8 ID[1] = {1};
 
 int main(int argc, char **argv)
 {
@@ -28,9 +28,18 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    std::cout<<"This changes the stored zero of each servo. Type y to continue: ";
+    char answer = 'n';
+    std::cin>>answer;
+    if(answer!='y'){
+        std::cout<<"Cancelled"<<std::endl;
+        return 0;
+    }
+
     for(size_t i=0; i<sizeof(ID)/sizeof(ID[0]); i++){
         hlscl.InitMotor(ID[i], 0, 1);
         usleep(100000);
+        std::cout<<"ID "<<(int)ID[i]<<": old offset (register 31) = "<<hlscl.readWord(ID[i], HLSCL_OFS_L)<<std::endl;
         hlscl.CalibrationOfs(ID[i]);
     }
 

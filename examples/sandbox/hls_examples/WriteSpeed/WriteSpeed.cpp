@@ -2,7 +2,7 @@
  * @file WriteSpeed.cpp
  * @brief Velocity control, one servo at a time
  *
- * HLS version of sandbox/sts_examples/WriteSpeed. Servo IDs 7, 8, 9 at 1000000 baud.
+ * HLS version of sandbox/sts_examples/WriteSpeed. Servo ID 1 at 1000000 baud. For more servos, add IDs and one value per servo in each array.
  * Speed unit: 50 steps/s (0 stops). Current limit unit: 6.5 mA (0 gives no motion).
  * WARNING: the shafts move. Keep them free. Press Ctrl+C to stop.
  *
@@ -14,12 +14,12 @@
 
 HLSCL hlscl;
 
-u8 ID[3] = {7, 8, 9};
-s16 Zero[3] = {0, 0, 0};
+u8 ID[1] = {1};
+s16 Zero[1] = {0};
 
-s16 Speed1[3] = {-34, -34, -34};
-s16 Speed2[3] = {34, 34, 34};
-u8 Acc[3] = {50, 50, 50};
+s16 Speed1[1] = {-34};
+s16 Speed2[1] = {34};
+u8 Acc[1] = {50};
 
 u16 T = 300;
 

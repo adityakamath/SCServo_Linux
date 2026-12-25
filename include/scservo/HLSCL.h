@@ -88,7 +88,9 @@
 #include "ServoUtils.h"
 
 /**
- * @class HLSCL
+ * @// WARNING: in constant-current and PWM mode, any write to register 44 turns the torque on,
+// also right after torque off. Change to mode 0 before you write a current limit.
+class HLSCL
  * @brief Application layer interface for HLS series serial servos
  *
  * @details Provides high-level control functions for Feetech HLS series

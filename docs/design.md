@@ -7,7 +7,7 @@ System design and implementation guide for the SCServo_Linux SDK.
 
 ## Overview
 
-The SCServo_Linux SDK is a high-performance Linux C++ library for controlling Feetech serial bus servo motors. It provides native C++17 support for SMS/STS, SCSCL, and HLSCL series servos with position, velocity, PWM, and force control capabilities. The SDK features multi-servo synchronization, comprehensive feedback, and EEPROM configuration tools.
+The SCServo_Linux SDK is a high-performance Linux C++ library for controlling Feetech serial bus servo motors. It provides native C++17 support for SMS/STS, SCSCL, and HLSCL series servos with position, velocity, PWM, and force control capabilities (HLSCL has all four). The SDK features multi-servo synchronization, comprehensive feedback, and EEPROM configuration tools.
 
 **Key Features:**
 
@@ -44,7 +44,7 @@ SCS (base protocol operations)
     ↓
 ├─ SMS_STS (implements position, velocity, PWM)
 ├─ SCSCL (implements position, PWM)
-└─ HLSCL (implements position, velocity, force)
+└─ HLSCL (implements position, velocity, force, PWM)
 
 Supporting utilities:
 ├─ ServoUtils (helper functions)
@@ -62,9 +62,9 @@ The library targets three servo protocol families with different capabilities:
 | --- | --- | --- | --- | --- |
 | **SMS/STS** | STS3215*, STS3032, STS3250, SMS40 | 12-bit (0-4095) | 1M / 115.2k | Position, Velocity, PWM |
 | **SCSCL** | SC09, SC15 | 10-bit (0-1023) | 1M / 115.2k | Position, PWM only |
-| **HLSCL** | HLS series | 12-bit (0-4095) | 1M / 115.2k | Position, Velocity, Force |
+| **HLSCL** | HLS series | 12-bit (0-4095) | 1M / 115.2k | Position, Velocity, Force, PWM |
 
-\* **Testing Note:** Only STS3215 extensively tested; other models require verification.
+\* **Testing Note:** STS3215 and HLS3950M are tested; other models require verification.
 
 **Connection Requirements:**
 
@@ -73,7 +73,7 @@ The library targets three servo protocol families with different capabilities:
 - **Power Supply:** External power required (6-14V depending on model)
 - **Data Bus:** Daisy-chainable for multi-servo setups (up to 253 servos)
 
-⚠️ **Bus Compatibility Warning:** Do not mix different motor types (e.g., STS3215 and SC09) on the same serial bus. Different series may use incompatible protocols, baud rates, or memory maps.
+⚠️ **Bus Compatibility Warning:** Do not mix different motor types (e.g., STS3215 and SC09) on the same serial bus. Different series may use incompatible protocols, baud rates, or memory maps. STS3215 and HLS3950M are tested together on one bus.
 
 ---
 
@@ -84,9 +84,10 @@ Each protocol family supports different control modes optimized for specific use
 | Mode | Use Case | Control Parameters | Protocol Support | Key Functions |
 | --- | --- | --- | --- | --- |
 | **Mode 0: Position** | Robot arms, pan-tilt mechanisms | Position, Speed, Acceleration/Time | SMS/STS, SCSCL, HLSCL | `WritePosEx()`, `WritePos()`, `SyncWritePosEx()` |
-| **Mode 1: Velocity** | Wheeled mobile robots, continuous rotation | Speed (±3400 steps/s), Acceleration | SMS/STS, HLSCL | `WriteSpe()`, `RegWriteSpe()`, `SyncWriteSpe()` |
+| **Mode 1: Velocity** | Wheeled mobile robots, continuous rotation | Speed (SMS/STS: ±3400 steps/s; HLSCL: 50 steps/s units), Acceleration | SMS/STS, HLSCL | `WriteSpe()`, `RegWriteSpe()`, `SyncWriteSpe()` |
 | **Mode 2: PWM** | Direct motor power control | PWM duty cycle (-1000 to +1000) | SMS/STS, SCSCL | `WritePwm()`, `WritePWM()` (SCSCL) |
-| **Mode 2: Force/Torque** | Grippers, tensioning, compliant manipulation | Torque (±1000) | HLSCL only | `WriteEle()` |
+| **Mode 2: Force/Torque** | Grippers, tensioning, compliant manipulation | Current (±2047, 6.5 mA units) | HLSCL only | `WriteEle()` |
+| **Mode 3: PWM** | Direct motor power control | PWM duty cycle (-1000 to +1000) | HLSCL only | `WritePwm()` |
 
 **Important Mode Behavior:**
 
@@ -177,7 +178,7 @@ The SDK provides comprehensive feedback from servo motors:
 | Feedback Type | Unit | Read Function | Description |
 | --- | --- | --- | --- |
 | **Position** | Steps (0-4095 or 0-1023) | `ReadPos()` | Current angular position |
-| **Velocity** | Steps/s (±3400 max) | `ReadSpeed()` | Current rotation speed |
+| **Velocity** | Steps/s (HLSCL: 50 steps/s units) | `ReadSpeed()` | Current rotation speed |
 | **Load** | ±1000 (percentage) | `ReadLoad()` | Motor load (-100% to +100%) |
 | **Voltage** | 0.1V units | `ReadVoltage()` | Supply voltage |
 | **Temperature** | °C | `ReadTemper()` | Internal temperature |
@@ -196,11 +197,11 @@ The SDK provides tools for persistent servo configuration:
 
 **Configuration Functions:**
 
-- **ID Management:** `unLockEprom()`, `LockEprom()`, `setID()` - Change servo ID
-- **Baud Rate:** `setBaudRate()` - Configure communication speed
-- **Operating Mode:** `setMode()` - Set position/velocity/PWM/force mode
+- **ID Management:** `unLockEprom()`, `writeByte()`, `LockEprom()` - Change servo ID
+- **Baud Rate:** `writeByte()` to the baud rate register - Configure communication speed
+- **Operating Mode:** `InitMotor()` (SMS/STS, HLSCL) - Set position/velocity/PWM/force mode
 - **Limits:** Set position limits, voltage limits, temperature limits
-- **Midpoint Calibration:** `CalibrationOfs()` - Calibrate center position
+- **Midpoint Calibration:** `CalibrationOfs()` - Calibrate center position (HLSCL uses instruction `0x0B`)
 - **Factory Reset:** Restore default settings
 
 **EEPROM Protection:**
@@ -209,8 +210,8 @@ EEPROM writes require unlocking to prevent accidental configuration changes:
 
 ```cpp
 servo.unLockEprom(ID);     // Unlock EEPROM
-servo.setID(ID, newID);     // Change configuration
-servo.LockEprom(ID);        // Lock EEPROM
+servo.writeByte(ID, SMS_STS_ID, newID);  // Change configuration
+servo.LockEprom(newID);     // Lock EEPROM
 ```
 
 **SMS/STS Motion-Tuning Register Access:**
@@ -309,35 +310,13 @@ if (result < 0) {
 
 ## Example Program Organization
 
-The SDK includes 25+ comprehensive examples organized by protocol:
+The SDK includes over 50 examples organized by protocol:
 
-**SMS_STS Examples:**
-- `Ping` - Test servo connectivity
-- `WritePos` - Basic position control
-- `WritePosEx` - Position with speed and acceleration
-- `WriteSpe` - Velocity control
-- `SyncWriteSpe` - Synchronized velocity for multiple servos
-- `ReadPos` - Read current position
-- `Feedback` - Comprehensive state reading
-- And more...
-
-**SCSCL Examples:**
-- `WritePos` - Position control
-- `WritePWM` - PWM mode control
-- `ReadPos` - Position feedback
-- And more...
-
-**HLSCL Examples:**
-- `WritePos` - Position control
-- `WriteSpe` - Velocity control
-- `WriteEle` - Force/torque control
-- `Feedback` - State reading
-- And more...
-
-**Sandbox Examples:**
-- Advanced synchronization benchmarks
-- Multi-servo coordination patterns
-- Performance testing utilities
+- **`examples/SMS_STS`** and **`examples/HLSCL`:** `Ping`, `Broadcast`, `FeedBack`, `WritePos`, `RegWritePos`, `SyncWritePos`, `WriteSpe`, `SyncRead`, `CalibrationOfs`, `ProgramEprom`
+- **`examples/SCSCL`:** `Ping`, `Broadcast`, `FeedBack`, `WritePos`, `RegWritePos`, `SyncWritePos`, `WritePWM`
+- **`examples/SCS0009`:** `Ping`
+- **`examples/sandbox/sts_examples`:** read, calibrate, and direct, buffered and synchronized writes for position, speed and PWM, plus `InternalTuningRegs`
+- **`examples/sandbox/hls_examples`:** the same programs for HLS (without `InternalTuningRegs`), plus `WriteTorque` and `HLSModes`
 
 Each example includes:
 - Inline documentation

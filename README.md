@@ -38,7 +38,7 @@ A high-performance Linux SDK for controlling Feetech SMS/STS/SCSCL/HLSCL series 
 - **Configuration Tools**: EEPROM programming, midpoint calibration, ID management
 - **Platform Optimized**: Linux (x86_64, ARM64), Raspberry Pi tested
 - **Language**: Native C++ (C++17)
-- **Rich Examples**: ~40 comprehensive examples with full documentation
+- **Rich Examples**: 50+ comprehensive examples with full documentation
 
 ## Hardware Support
 
@@ -60,14 +60,14 @@ A high-performance Linux SDK for controlling Feetech SMS/STS/SCSCL/HLSCL series 
 - **Power Supply**: External power required (6-14V depending on model)
 - **Data Bus**: Daisy-chainable for multi-servo setups
 
-> **⚠️ Bus Compatibility Warning:** The motor controller may not support mixing different motor types (e.g., STS3215 and SC09) on the same serial bus. Different series may use incompatible protocols, baud rates, or memory maps. For reliable operation, use motors from the same series on a single bus. If you need to control different motor types, consider using separate serial interfaces.
+> **⚠️ Bus Compatibility Warning:** The motor controller may not support mixing different motor types (e.g., STS3215 and SC09) on the same serial bus. Different series may use incompatible protocols, baud rates, or memory maps. STS3215 and HLS3950M are tested together on one bus at 1000000 baud. Use the matching class (`SMS_STS` or `HLSCL`) for each ID. For other combinations, use motors from the same series on a single bus. If you need to control different motor types, consider using separate serial interfaces.
 
 ### Tested Platforms
 
 - Ubuntu 20.04/22.04/24.04 (x86_64, ARM64)
 - Raspberry Pi OS (Pi 3/4/5, Zero 2)
 
-> **⚠️ Important:** This SDK has only been tested with **STS3215** and **SCS0009** servo motors. While it should work with other SMS/SCSCL/HLSCL series motors according to protocol specifications, exercise caution and thoroughly test functionality before deploying with other motor models.
+> **⚠️ Important:** This SDK has only been tested with **STS3215**, **HLS3950M** and **SCS0009** servo motors. While it should work with other SMS/SCSCL/HLSCL series motors according to protocol specifications, exercise caution and thoroughly test functionality before deploying with other motor models.
 
 ## Installation
 
@@ -143,7 +143,7 @@ cmake . && make
 ./WritePos /dev/ttyUSB0
 
 # Servo will oscillate between position 0 and 4095
-# Press Ctrl+C to stop (torque automatically disabled)
+# Press Ctrl+C to stop. Note: this example leaves the torque on.
 ```
 
 ## Operating Modes
@@ -159,8 +159,8 @@ cmake . && make
 ### Mode 1: Closed-Loop Wheel Mode (Velocity Control)
 
 - **Use case**: Continuous rotation with speed feedback (wheeled mobile robots)
-- **Control parameters**: Speed (±3400 steps/s), Acceleration
-- **Functions**: `WriteSpe()` (SMS/STS, HLSCL), `RegWriteSpe()` (SMS/STS only), `SyncWriteSpe()` (SMS/STS, HLSCL)
+- **Control parameters**: Speed (SMS/STS: ±3400 steps/s; HLSCL: units of 50 steps/s), Acceleration
+- **Functions**: `WriteSpe()` (SMS/STS, HLSCL), `RegWriteSpe()` (SMS/STS, HLSCL), `SyncWriteSpe()` (SMS/STS, HLSCL)
 - **Behavior**: Motor maintains target speed using encoder feedback
 - **Protocols**: SMS/STS, HLSCL
 - **Note**: SCSCL and SCS0009 do not support velocity control mode
@@ -189,11 +189,19 @@ Mode 2 behavior differs by protocol. SCSCL uses mode numbering differently (Mode
 #### HLSCL Mode 2: Force/Torque Mode (Electric Mode)
 
 - **Use case**: Constant force/torque output (grippers, tensioning, compliant manipulation)
-- **Control parameters**: Torque (±1000, negative=CCW, positive=CW)
+- **Control parameters**: Current (±2047, 6.5 mA units); a positive value turns toward lower positions
 - **Functions**: `WriteEle()` (HLSCL only)
 - **Behavior**: Motor maintains constant torque regardless of position or speed
 - **Protocols**: HLSCL only
-- **⚠️ Note**: Conversion factors and behavior should be verified against your specific HLS servo model's datasheet.
+- **⚠️ Note**: A free shaft reaches full speed. Conversion factors are verified on the HLS3950M only.
+
+#### HLSCL Mode 3: PWM Mode
+
+- **Use case**: Direct motor power control without feedback
+- **Control parameters**: PWM duty cycle (-1000 to +1000)
+- **Functions**: `WritePwm()`, `RegWritePwm()`, `SyncWritePwm()`
+- **Behavior**: Open-loop output; a positive value turns toward lower positions
+- **Protocols**: HLSCL only
 
 ## SMS/STS Register Access
 
@@ -244,13 +252,19 @@ For a hands-on read/write sandbox tool against real hardware, see
 
 ### HLS series notes
 
-- **Warning:** in constant-current and PWM mode, a write to register 44 turns the torque on, even right after torque off.
+HLS servos do not use the SMS/STS units.
 
-HLS servos do not use the SMS/STS units. Speed is in 0.732 RPM units (50 steps/s) and `0` means stop. Register 44 is a current limit in 6.5 mA units, and `0` means the servo does not move. All HLS examples run at 1000000 baud (pass another rate as the second argument). [`examples/sandbox/hls_examples`](examples/sandbox/hls_examples) has the HLS versions of [`examples/sandbox/sts_examples`](examples/sandbox/sts_examples), plus `WriteTorque`. There, [`HLSModes`](examples/sandbox/hls_examples/HLSModes) checks every operating mode (position, velocity, constant current, PWM, damping, calibration) on a servo with nothing attached.
+- Speed is in 0.732 RPM units (50 steps/s), and `0` means stop.
+- Register 44 is a current limit in 6.5 mA units in modes 0 and 1, and `0` means the servo does not move. In modes 2 and 3 it is the output.
+- **Warning:** in constant-current and PWM mode, a write to register 44 turns the torque on, even right after torque off.
+- Calibration uses instruction `0x0B` (`CalibrationOfs()`).
+- `HLSCL` has `InitMotor()`, `RegWriteSpe()`, `RegWritePwm()` and `SyncWritePwm()`, as `SMS_STS` does.
+
+The programs in [`examples/HLSCL`](examples/HLSCL) run at 1000000 baud; pass another rate as the second argument. [`examples/sandbox/hls_examples`](examples/sandbox/hls_examples) has HLS versions of [`examples/sandbox/sts_examples`](examples/sandbox/sts_examples) (without `InternalTuningRegs`), plus `WriteTorque`. They use servo ID 1. [`HLSModes`](examples/sandbox/hls_examples/HLSModes) checks every operating mode (position, velocity, constant current, PWM, damping, calibration) on a servo with nothing attached.
 
 ## Usage Examples
 
-The SDK includes nearly 40 comprehensive examples demonstrating all servo control modes and techniques.
+The SDK includes over 50 comprehensive examples demonstrating all servo control modes and techniques.
 
 ### Quick Example - Basic Position Control
 

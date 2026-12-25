@@ -11,7 +11,7 @@
  * - Two Feetech HLS series servos (ID: 1 and ID: 2)
  * - USB-to-Serial adapter or direct serial port
  * - Power supply appropriate for servo models (typically 7.4V-12V)
- * - Serial connection at 115200 baud
+ * - Serial connection at 1000000 baud (HLS factory default; second argument overrides)
  * - Servos connected to same serial bus (daisy-chained)
  *
  * Key Features Demonstrated:
@@ -42,7 +42,7 @@
  * - Individual: Sequential reads have timing skew
  *
  * Parameter Details:
- * - Read start address: SMS_STS_PRESENT_POSITION_L (position low byte)
+ * - Read start address: HLSCL_PRESENT_POSITION_L (position low byte)
  * - Read length: 4 bytes (2 bytes position + 2 bytes speed)
  * - Timeout: 5ms (sufficient for 2 servos at 115200 baud)
  * - Direction bit: Bit 15 indicates rotation direction
@@ -67,11 +67,12 @@
  */
 
 #include <iostream>
+#include <cstdlib>
 #include <cstdint>
 #include <csignal>
 #include <scservo/SCServo.h>
 
-SMS_STS sms_sts;
+HLSCL hlscl;
 uint8_t ID[] = {1, 2};
 uint8_t rxPacket[4];
 int16_t Position;
@@ -94,28 +95,28 @@ int main(int argc, char **argv)
         return 0;
 	}
 	std::cout<<"serial:"<<argv[1]<<std::endl;
-    if(!sms_sts.begin(115200, argv[1])){
-        std::cout<<"Failed to init sms/sts motor!"<<std::endl;
+    if(!hlscl.begin(argc>2 ? std::atoi(argv[2]) : 1000000, argv[1])){
+        std::cout<<"Failed to init HLS motor!"<<std::endl;
         return 0;
     }
 
 	// Initialize sync read: 2 servos, 4 bytes per servo
-	sms_sts.syncReadBegin(sizeof(ID), sizeof(rxPacket));
+	hlscl.syncReadBegin(sizeof(ID), sizeof(rxPacket));
 
 	while(running){
 		// Send sync read request for position+speed from both servos
-		sms_sts.syncReadPacketTx(ID, sizeof(ID), SMS_STS_PRESENT_POSITION_L, sizeof(rxPacket));
+		hlscl.syncReadPacketTx(ID, sizeof(ID), HLSCL_PRESENT_POSITION_L, sizeof(rxPacket));
 
 		for(uint8_t i=0; i<sizeof(ID); i++){
 			// Receive and decode response from servo ID[i]
-			if(!sms_sts.syncReadPacketRx(ID[i], rxPacket)){
+			if(!hlscl.syncReadPacketRx(ID[i], rxPacket)){
 				std::cout<<"ID:"<<(int)ID[i]<<" sync read error!"<<std::endl;
 				continue;  // Reception/decoding failed
 			}
 
 			// Decode 2-byte words: bit15 is direction bit, parameter=15 means handle direction bit
-			Position = sms_sts.syncReadRxPacketToWrod(15);  // Decode position (bit15=direction)
-			Speed = sms_sts.syncReadRxPacketToWrod(15);     // Decode speed (bit15=direction)
+			Position = hlscl.syncReadRxPacketToWrod(15);  // Decode position (bit15=direction)
+			Speed = hlscl.syncReadRxPacketToWrod(15);     // Decode speed (bit15=direction)
 
 			std::cout<<"ID:"<<int(ID[i])<<" Position:"<<Position<<" Speed:"<<Speed<<std::endl;
 		}
@@ -123,8 +124,8 @@ int main(int argc, char **argv)
 		usleep(10*1000);  // 10ms interval (100Hz read rate)
 	}
 
-	sms_sts.syncReadEnd();
-	sms_sts.end();
+	hlscl.syncReadEnd();
+	hlscl.end();
 	return 0;
 }
 

@@ -242,6 +242,10 @@ servo.end();
 For a hands-on read/write sandbox tool against real hardware, see
 [`examples/sandbox/InternalTuningRegs`](examples/sandbox/InternalTuningRegs).
 
+### HLS series notes
+
+HLS servos do not use the SMS/STS units. Speed is in 0.732 RPM units (50 steps/s) and `0` means stop. Register 44 is a current limit in 6.5 mA units, and `0` means the servo does not move. All HLS examples run at 1000000 baud (pass another rate as the second argument). [`examples/sandbox/HLSModes`](examples/sandbox/HLSModes) checks every operating mode (position, velocity, constant current, PWM, damping, calibration) on a servo with nothing attached.
+
 ## Usage Examples
 
 The SDK includes nearly 40 comprehensive examples demonstrating all servo control modes and techniques.

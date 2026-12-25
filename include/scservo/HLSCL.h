@@ -4,10 +4,21 @@
  *
  * @details This file provides the application programming interface for
  * controlling Feetech HLS series serial bus servo motors.
- * Supports three operating modes:
- * - Mode 0: Servo (position control)
- * - Mode 1: Wheel (constant velocity control with feedback)
- * - Mode 2: Electric/Force (constant torque output control)
+ * Supports four operating modes:
+ * - Mode 0: Servo (position control with a current limit)
+ * - Mode 1: Wheel (constant velocity control with a current limit)
+ * - Mode 2: Electric/Force (constant current output)
+ * - Mode 3: PWM (open-loop duty cycle)
+ *
+ * In modes 2 and 3 a positive value turns the shaft towards lower positions.
+ * Register 44 keeps the last current or PWM value after a mode change: write a
+ * current limit again before you use mode 0 or 1.
+ *
+ * Units (they differ from the SMS/STS series):
+ * - Speed: 1 unit = 0.732 RPM (50 steps/s). 0 means stop, not maximum.
+ * - Torque (register 44): 1 unit = 6.5 mA of motor current. 0 means no current,
+ *   so the servo does not move. It is not "no limit".
+ * - Acceleration: 1 unit = 8.7 deg/s^2. 0 means maximum.
  */
 
 #ifndef _HLSCL_H
@@ -62,6 +73,8 @@
 #define HLSCL_MODE_SERVO 0    // Servo mode (position control)
 #define HLSCL_MODE_WHEEL 1    // Wheel mode (constant velocity control)
 #define HLSCL_MODE_ELECTRIC 2 // Electric/Force mode (constant torque output)
+#define HLSCL_MODE_PWM 3      // PWM open-loop mode
+#define HLSCL_DIRECTION_BIT_PWM 10 // PWM direction bit (mode 3, register 44)
 
 // Direction bit positions (for encoding signed values)
 #define HLSCL_DIRECTION_BIT_POS 15     // Position direction bit (bit 15)
@@ -107,9 +120,9 @@ class HLSCL : public SCSerial
 	 * @brief Write position command to single servo
 	 * @param ID Servo ID (0-253, 254=broadcast)
 	 * @param Position Target position (0-4095 for 12-bit, 0-1023 for 10-bit)
-	 * @param Speed Movement speed (0-3400 steps/s, 0=maximum)
-	 * @param ACC Acceleration (0-254, units of 100 steps/s², 0=maximum)
-	 * @param Torque Torque limit (0-1000, 0=no limit)
+	 * @param Speed Movement speed (units of 0.732 RPM, 0=stop)
+	 * @param ACC Acceleration (0-254, units of 8.7 deg/s², 0=maximum)
+	 * @param Torque Current limit (units of 6.5 mA, 0=no current: no motion)
 	 * @return 1 on success, 0 on failure
 	 */
 	int WritePosEx(u8 ID, s16 Position, u16 Speed, u8 ACC = 0, u16 Torque = 0);
@@ -140,7 +153,7 @@ class HLSCL : public SCSerial
 	 * @brief Synchronized speed write for multiple servos
 	 * @param ID Array of servo IDs
 	 * @param IDN Number of servos
-	 * @param Speed Array of speeds (±3400 steps/s)
+	 * @param Speed Array of speeds (signed, units of 0.732 RPM)
 	 * @param ACC Array of accelerations
 	 * @param Torque Array of torque limits
 	 */
@@ -170,7 +183,7 @@ class HLSCL : public SCSerial
 	/**
 	 * @brief Write speed command for constant velocity mode
 	 * @param ID Servo ID (0-253, 254=broadcast)
-	 * @param Speed Target velocity (±3400 steps/s, negative=reverse)
+	 * @param Speed Target velocity (signed, units of 0.732 RPM)
 	 * @param ACC Acceleration (0-254)
 	 * @param Torque Torque limit (0-1000)
 	 * @return 1 on success, 0 on failure
@@ -180,15 +193,30 @@ class HLSCL : public SCSerial
 	/**
 	 * @brief Write torque command for electric/force mode
 	 * @param ID Servo ID (0-253, 254=broadcast)
-	 * @param Torque Target torque (±1000, negative=CCW, positive=CW)
+	 * @param Torque Target current (signed, units of 6.5 mA, up to ±2047)
 	 * @return 1 on success, 0 on failure
 	 */
 	int WriteEle(u8 ID, s16 Torque);
 
 	/**
+	 * @brief Set servo to PWM open-loop mode (mode 3)
+	 * @param ID Servo ID
+	 * @return 1 on success, 0 on failure
+	 */
+	int PwmMode(u8 ID);
+
+	/**
+	 * @brief Write the PWM duty cycle in mode 3
+	 * @param ID Servo ID
+	 * @param Pwm Duty cycle (-1000 to +1000, units of 0.1%)
+	 * @return 1 on success, 0 on failure
+	 */
+	int WritePwm(u8 ID, s16 Pwm);
+
+	/**
 	 * @brief Enable or disable motor torque
 	 * @param ID Servo ID (0-253, 254=broadcast)
-	 * @param Enable 1=enable, 0=disable
+	 * @param Enable 1=enable, 0=disable, 2=damping
 	 * @return 1 on success, 0 on failure
 	 */
 	int EnableTorque(u8 ID, u8 Enable);
@@ -208,7 +236,10 @@ class HLSCL : public SCSerial
 	int LockEprom(u8 ID);
 
 	/**
-	 * @brief Calibrate servo center position
+	 * @brief Calibrate servo center position (present position becomes 2048)
+	 *
+	 * Uses protocol instruction 0x0B (firmware >= 3.43). The servo stores the
+	 * result in the position offset registers (31-32). Torque is left disabled.
 	 * @param ID Servo ID (0-253)
 	 * @return 1 on success, 0 on failure
 	 */

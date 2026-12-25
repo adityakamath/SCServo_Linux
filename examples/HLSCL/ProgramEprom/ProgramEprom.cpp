@@ -11,7 +11,7 @@
  * - Feetech HLS series servo (current ID: 1)
  * - USB-to-Serial adapter or direct serial port
  * - Power supply appropriate for servo model (typically 7.4V-12V)
- * - Serial connection at 115200 baud
+ * - Serial connection at 1000000 baud (HLS factory default; second argument overrides)
  * - **IMPORTANT**: Only ONE servo should be connected when changing IDs
  *
  * Key Features Demonstrated:
@@ -63,6 +63,7 @@
  */
 
 #include <iostream>
+#include <cstdlib>
 #include <scservo/SCServo.h>
 
 HLSCL hlscl;
@@ -74,7 +75,7 @@ int main(int argc, char **argv)
         return 0;
 	}
 	std::cout<<"serial:"<<argv[1]<<std::endl;
-    if(!hlscl.begin(115200, argv[1])){
+    if(!hlscl.begin(argc>2 ? std::atoi(argv[2]) : 1000000, argv[1])){
         std::cout<<"Failed to init HLS motor!"<<std::endl;
         return 0;
     }

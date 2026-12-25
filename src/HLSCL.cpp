@@ -208,6 +208,16 @@ int HLSCL::WriteEle(u8 ID, s16 Torque)
 	return writeWord(ID, HLSCL_GOAL_TORQUE_L, encodedTorque);
 }
 
+int HLSCL::PwmMode(u8 ID)
+{
+	return writeByte(ID, HLSCL_MODE, HLSCL_MODE_PWM);
+}
+
+int HLSCL::WritePwm(u8 ID, s16 Pwm)
+{
+	return writeWord(ID, HLSCL_GOAL_TORQUE_L, ServoUtils::encodeSignedValue(Pwm, HLSCL_DIRECTION_BIT_PWM));
+}
+
 int HLSCL::EnableTorque(u8 ID, u8 Enable)
 {
 	return writeByte(ID, HLSCL_TORQUE_ENABLE, Enable);
@@ -232,22 +242,16 @@ int HLSCL::LockEprom(u8 ID)
 
 int HLSCL::CalibrationOfs(u8 ID)
 {
-	int ret;
-
-	// Disable torque before calibration
-	ret = EnableTorque(ID, 0);
+	// The shaft must be free and still; HLS has no "write 128" calibration.
+	int ret = EnableTorque(ID, 0);
 	if (ret != 1) {
 		return ret; // Propagate error
 	}
 
-	// Unlock EEPROM to allow calibration write
-	ret = unLockEprom(ID);
-	if (ret != 1) {
-		return ret; // Propagate error
-	}
-
-	// Send calibration command
-	return writeByte(ID, HLSCL_TORQUE_ENABLE, 128); // 128 = Calibration command
+	rFlushSCS();
+	writeBuf(ID, 0, NULL, 0, INST_OFS_CAL);
+	wFlushSCS();
+	return Ack(ID);
 }
 
 int HLSCL::FeedBack(int ID)

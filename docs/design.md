@@ -313,7 +313,7 @@ if (result < 0) {
 The SDK includes over 50 examples organized by protocol:
 
 - **`examples/SMS_STS`** and **`examples/HLSCL`:** `Ping`, `Broadcast`, `FeedBack`, `WritePos`, `RegWritePos`, `SyncWritePos`, `WriteSpe`, `SyncRead`, `CalibrationOfs`, `ProgramEprom`
-- **`examples/SCSCL`:** `Ping`, `Broadcast`, `FeedBack`, `WritePos`, `RegWritePos`, `SyncWritePos`, `WritePWM`
+- **`examples/SCSCL`:** `Ping`, `Broadcast`, `FeedBack`, `WritePos`, `RegWritePos`, `SyncWritePos`, `WritePWM`, `ProgramEprom`
 - **`examples/SCS0009`:** `Ping`
 - **`examples/sandbox/sts_examples`:** read, calibrate, and direct, buffered and synchronized writes for position, speed and PWM, plus `InternalTuningRegs`
 - **`examples/sandbox/hls_examples`:** the same programs for HLS (without `InternalTuningRegs`), plus `WriteTorque` and `HLSModes`

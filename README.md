@@ -240,13 +240,13 @@ servo.end();
 ```
 
 For a hands-on read/write sandbox tool against real hardware, see
-[`examples/sandbox/InternalTuningRegs`](examples/sandbox/InternalTuningRegs).
+[`examples/sandbox/sts_examples/InternalTuningRegs`](examples/sandbox/sts_examples/InternalTuningRegs).
 
 ### HLS series notes
 
 - **Warning:** in constant-current and PWM mode, a write to register 44 turns the torque on, even right after torque off.
 
-HLS servos do not use the SMS/STS units. Speed is in 0.732 RPM units (50 steps/s) and `0` means stop. Register 44 is a current limit in 6.5 mA units, and `0` means the servo does not move. All HLS examples run at 1000000 baud (pass another rate as the second argument). [`examples/sandbox/HLSModes`](examples/sandbox/HLSModes) checks every operating mode (position, velocity, constant current, PWM, damping, calibration) on a servo with nothing attached.
+HLS servos do not use the SMS/STS units. Speed is in 0.732 RPM units (50 steps/s) and `0` means stop. Register 44 is a current limit in 6.5 mA units, and `0` means the servo does not move. All HLS examples run at 1000000 baud (pass another rate as the second argument). [`examples/sandbox/hls_examples`](examples/sandbox/hls_examples) has the HLS versions of [`examples/sandbox/sts_examples`](examples/sandbox/sts_examples), plus `WriteTorque`. There, [`HLSModes`](examples/sandbox/hls_examples/HLSModes) checks every operating mode (position, velocity, constant current, PWM, damping, calibration) on a servo with nothing attached.
 
 ## Usage Examples
 

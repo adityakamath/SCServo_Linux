@@ -404,3 +404,50 @@ int HLSCL::ServoMode(u8 ID)
 {
 	return writeByte(ID, HLSCL_MODE, 0);
 }
+
+int HLSCL::InitMotor(u8 ID, u8 mode, u8 enableTorque)
+{
+	if (unLockEprom(ID) != 1 || writeByte(ID, HLSCL_MODE, mode) != 1 || LockEprom(ID) != 1) {
+		return 0;
+	}
+	// Clear the old command before torque on. In modes 2 and 3 register 44 is the output,
+	// and it may still hold a current limit.
+	if (mode == HLSCL_MODE_WHEEL && writeWord(ID, HLSCL_GOAL_SPEED_L, 0) != 1) {
+		return 0;
+	}
+	if ((mode == HLSCL_MODE_ELECTRIC || mode == HLSCL_MODE_PWM) && writeWord(ID, HLSCL_GOAL_TORQUE_L, 0) != 1) {
+		return 0;
+	}
+	return EnableTorque(ID, enableTorque) == 1 ? 1 : 0;
+}
+
+int HLSCL::RegWriteSpe(u8 ID, s16 Speed, u8 ACC, u16 Torque)
+{
+	u8 bBuf[7];
+	bBuf[0] = ACC;
+	Host2SCS(bBuf + 1, bBuf + 2, 0);
+	Host2SCS(bBuf + 3, bBuf + 4, Torque);
+	Host2SCS(bBuf + 5, bBuf + 6, ServoUtils::encodeSignedValue(Speed, HLSCL_DIRECTION_BIT_SPEED));
+	return regWrite(ID, HLSCL_ACC, bBuf, 7);
+}
+
+int HLSCL::RegWritePwm(u8 ID, s16 Pwm)
+{
+	u8 bBuf[2];
+	Host2SCS(bBuf, bBuf + 1, ServoUtils::encodeSignedValue(Pwm, HLSCL_DIRECTION_BIT_PWM));
+	return regWrite(ID, HLSCL_GOAL_TORQUE_L, bBuf, 2);
+}
+
+void HLSCL::SyncWritePwm(u8 ID[], u8 IDN, s16 Pwm[])
+{
+	SyncWriteBuffer buffer(IDN, 2);
+	if (!buffer.isValid()) {
+		return; // Allocation failed
+	}
+	for (u8 i = 0; i < IDN; i++) {
+		u8 bBuf[2];
+		Host2SCS(bBuf, bBuf + 1, ServoUtils::encodeSignedValue(Pwm[i], HLSCL_DIRECTION_BIT_PWM));
+		buffer.writeMotorData(i, bBuf, 2);
+	}
+	syncWrite(ID, IDN, HLSCL_GOAL_TORQUE_L, buffer.getBuffer(), 2);
+}

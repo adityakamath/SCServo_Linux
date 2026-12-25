@@ -222,6 +222,10 @@ class HLSCL : public SCSerial
 	 * @return 1 on success, 0 on failure
 	 */
 	int EnableTorque(u8 ID, u8 Enable);
+	int InitMotor(u8 ID, u8 mode, u8 enableTorque = 1);  // unlock, set mode, lock, set torque
+	int RegWriteSpe(u8 ID, s16 Speed, u8 ACC = 0, u16 Torque = 0);  // runs on RegWriteAction()
+	int RegWritePwm(u8 ID, s16 Pwm);                                 // runs on RegWriteAction()
+	void SyncWritePwm(u8 ID[], u8 IDN, s16 Pwm[]);
 
 	/**
 	 * @brief Unlock EEPROM for writing
